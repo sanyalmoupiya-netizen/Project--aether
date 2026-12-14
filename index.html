@@ -1,52 +1,44 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#101820" />
-    <meta name="description" content="Project Aether — explore real mapped streets and buildings in Kolkata." />
-    <title>Project Aether</title>
-    <link rel="stylesheet" href="/src/style.css" />
-  </head>
-  <body>
-    <div id="app">
-      <div id="hud">
-        <div class="brand">AETHER <span>FIELD TEST 001</span></div>
-        <div class="coordinates" id="coordinates">X 0 · Z 0</div>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#101820" />
+  <meta name="description" content="Project Aether — explore photorealistic 3D Kolkata." />
+  <title>Project Aether · Kolkata</title>
+  <link rel="stylesheet" href="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Widgets/widgets.css" />
+  <link rel="stylesheet" href="/src/style.css" />
+  <script>window.CESIUM_BASE_URL = "https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/";</script>
+  <script defer src="https://cesium.com/downloads/cesiumjs/releases/1.127/Build/Cesium/Cesium.js"></script>
+</head>
+<body>
+  <main id="app">
+    <div id="cesiumContainer"></div>
+    <header id="hud">
+      <div class="brand">AETHER <span>PHOTOREALISTIC FIELD TEST</span></div>
+      <div id="coordinates">KOLKATA · 22.5448°N, 88.3426°E</div>
+    </header>
+    <section id="welcome" class="glass">
+      <p class="eyebrow">REAL-WORLD 3D · KOLKATA, INDIA</p>
+      <h1>Project <em>Aether</em></h1>
+      <p id="welcome-message">Preparing the photorealistic city…</p>
+      <div id="setup-help" hidden>
+        <p>To connect the real 3D city, add your Google Maps Platform API key to <code>config.local.js</code>. The key stays on your computer and must never be committed to GitHub.</p>
+        <a href="https://console.cloud.google.com/google/maps-apis/overview" target="_blank" rel="noreferrer">Open Google Cloud Console ↗</a>
       </div>
-      <div id="crosshair" aria-hidden="true"></div>
-      <div id="map-status">FETCHING OPENSTREETMAP DATA…</div>
-      <div id="map-attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · Building heights may be estimated</div>
-      <aside id="weather-panel" aria-label="Kolkata weather conditions">
-        <div class="weather-heading">
-          <div><p class="weather-kicker">AETHER / LIVE ENVIRONMENT</p><h2 id="weather-location">KOLKATA, WEST BENGAL</h2></div>
-          <span id="weather-status" class="weather-status">CONNECTING…</span>
-        </div>
-        <div class="weather-current">
-          <div><span id="weather-temperature" class="weather-temperature">—°C</span><span id="weather-condition" class="weather-condition">Loading conditions</span></div>
-          <div class="weather-metrics">
-            <span>FEELS <b id="weather-feels-like">—</b></span>
-            <span>HUMIDITY <b id="weather-humidity">—</b></span>
-            <span>WIND <b id="weather-wind">—</b></span>
-            <span>RAIN <b id="weather-rain">—</b></span>
-            <span>CLOUD <b id="weather-cloud">—</b></span>
-          </div>
-        </div>
-        <p id="weather-observed" class="weather-footnote">Waiting for model timestamp…</p>
-        <p id="weather-refresh" class="weather-footnote">Connecting to weather service…</p>
-        <p class="weather-attribution">Model-based current conditions · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></p>
-      </aside>
-      <div id="start-screen">
-        <div class="panel">
-          <p class="eyebrow">REAL-WORLD CITY RECONSTRUCTION · FIELD TEST 002</p>
-          <h1>Project <em>Aether</em></h1>
-          <p class="intro">Explore a real-data 3D reconstruction of central Kolkata, built from mapped streets, building footprints and local places.</p>
-          <button id="start-button" disabled>LOADING KOLKATA…</button>
-          <p class="controls">W A S D — MOVE · MOUSE — LOOK<br />SPACE — JUMP / FLY UP · CTRL — FLY DOWN<br />F — TOGGLE FLIGHT · SHIFT — BOOST · ESC — RELEASE MOUSE</p>
-        </div>
-      </div>
-      <div id="loading">GENERATING WORLD…</div>
-    </div>
-    <script type="module" src="/src/main.js"></script>
-  </body>
+      <button id="retry-button" hidden>RETRY CONNECTION</button>
+      <p class="controls">MOUSE DRAG — LOOK / ROTATE · SCROLL — ZOOM<br>W A S D — MOVE · Q / E — DOWN / UP · SHIFT — MOVE FASTER</p>
+    </section>
+    <nav id="locations" class="glass" aria-label="Kolkata locations">
+      <p class="eyebrow">JUMP TO LOCATION</p>
+      <button data-lat="22.5448" data-lon="88.3426" data-height="1300">VICTORIA MEMORIAL</button>
+      <button data-lat="22.5850" data-lon="88.3468" data-height="1500">HOWRAH BRIDGE</button>
+      <button data-lat="22.5535" data-lon="88.3520" data-height="1100">PARK STREET</button>
+      <button data-lat="22.6550" data-lon="88.3570" data-height="1500">DAKSHINESWAR</button>
+    </nav>
+    <div id="status">INITIALISING CESIUM…</div>
+    <div id="attribution-note">Photorealistic 3D data © Google and its data providers. Attribution is displayed by the map renderer.</div>
+  </main>
+  <script type="module" src="/src/photorealistic.js"></script>
+</body>
 </html>
