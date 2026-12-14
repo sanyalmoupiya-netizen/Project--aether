@@ -148,7 +148,7 @@ const flightDirection = new THREE.Vector3();
 
 // Listen on document so keyboard input is received consistently while pointer lock is active.
 document.addEventListener('keydown', event => {
-  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'].includes(event.code)) {
+  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'KeyF'].includes(event.code)) {
     if (controls.isLocked) event.preventDefault();
     keys.add(event.code);
   }
@@ -295,7 +295,7 @@ function animate() {
   sun.position.x = Math.cos(elapsed * 0.025) * 70;
   sun.position.z = Math.sin(elapsed * 0.025) * 70;
 
-  coordinates.textContent = (flying ? 'FLIGHT · ' : '') + 'X ' + camera.position.x.toFixed(1) + ' · Y ' + camera.position.y.toFixed(1) + ' · Z ' + camera.position.z.toFixed(1);
+  coordinates.textContent = (flying ? 'MODE: FLIGHT  ·  ' : 'MODE: WALK  ·  ') + 'X ' + camera.position.x.toFixed(1) + ' · Y ' + camera.position.y.toFixed(1) + ' · Z ' + camera.position.z.toFixed(1);
   renderer.render(scene, camera);
 }
 animate();
