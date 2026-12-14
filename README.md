@@ -1,83 +1,58 @@
-# Project Aether
+# Project Aether — Photorealistic Kolkata
 
-A small procedural 3D world built from code. This is an original learning project, not a recreation of GTA or another game.
+This branch adds a CesiumJS viewer for Google's Photorealistic 3D Tiles. It is a real-world textured 3D map experience, not a hand-modelled game city. Coverage and detail vary by location; Kolkata must be checked in the live viewer.
 
-## Field Test 001
+## 1. Configure the Google Maps Platform key
 
-- Three.js scene rendered with WebGL
-- Deterministic procedural town: the same layout appears on each reload
-- Street grid, simple buildings and trees
-- First-person mouse look
-- WASD movement, sprinting and jumping
-- Basic collision against buildings
-- Moving directional light and atmospheric fog
+1. Open [Google Cloud Console](https://console.cloud.google.com/google/maps-apis/overview).
+2. Create or select a project.
+3. Enable **Map Tiles API** and configure billing.
+4. Create an API key.
+5. Restrict the key to **Map Tiles API**. Add website referrer restrictions for local testing:
+   - `http://localhost:8000/*`
+   - `http://127.0.0.1:8000/*`
+6. In the project folder, copy `config.local.example.js` to `config.local.js`.
+7. Open `config.local.js` and replace the placeholder with your key.
 
-## Run locally (recommended on Windows with application-control restrictions)
+**Never commit `config.local.js` or share the key in chat.** The file is ignored by Git. A browser key is visible to browser users, so API and referrer restrictions are essential.
 
-This browser-native route avoids the Vite/Rollup native executable. It uses an import map to load Three.js from jsDelivr, so an internet connection is required.
+## 2. Run on Windows
 
-1. Install Python 3 if it is not already installed.
-2. Open PowerShell in the project folder.
-3. Run:
+Open PowerShell in the repository folder:
 
-       py -m http.server 8000
+```powershell
+Copy-Item config.local.example.js config.local.js
+# Edit config.local.js and add your key, then:
+py -m http.server 8000
+```
 
-4. Open http://localhost:8000 in Chrome or Edge.
+Open **http://localhost:8000** in Chrome or Edge. Keep the PowerShell window open while exploring. Stop the server with Ctrl+C.
 
-If the `py` command is unavailable, try `python -m http.server 8000`.
+If you already copied the config file, do not copy it again; just edit it.
 
-Stop the server with Ctrl+C in PowerShell.
+## 3. Controls
 
-## Run with Vite
+- Left mouse drag: rotate / look around
+- Mouse wheel: zoom
+- W / A / S / D: move camera
+- Q / E: move down / up
+- Shift: move faster
+- Location buttons: jump to Victoria Memorial, Howrah Bridge, Park Street or Dakshineswar
 
-Requires a compatible Node.js version and working permission to run its native dependencies.
+## Performance
 
-    npm install
-    npm run dev
+The viewer uses Cesium's request-render mode, disables expensive post-processing, caps resolution scale, and sets a modest tile-memory budget. An Intel UHD 620 laptop may still struggle with dense photogrammetry. Close other GPU-heavy tabs and start zoomed out.
 
-Open the local URL printed by Vite, usually http://localhost:5173.
+## Important data notes
 
-For a production build:
+- The Google 3D tiles are streamed from Google's service; this project does not download or store the tiles.
+- The renderer displays tile credits. Keep Google and source-data attributions visible.
+- Do not scrape, prefetch, cache, bulk-download, or extract the 3D tiles. Follow the [Map Tiles API policies](https://developers.google.com/maps/documentation/tile/policies).
+- Photogrammetry provides textured exterior geometry. It does not provide walkable building interiors or live pedestrians/traffic.
+- The original Three.js + OpenStreetMap implementation remains in `src/main.js` and `src/kolkata-map.js` for reference; this branch uses `src/photorealistic.js` as its entry point.
 
-    npm run build
-    npm run preview
+## Technology
 
-## Controls
-
-| Key | Action |
-| --- | --- |
-| W A S D | Move |
-| Mouse | Look around |
-| Space | Jump |
-| Shift | Sprint |
-| Esc | Release the mouse |
-
-Click **Enter the World** to begin. Click the page again after releasing the mouse to resume.
-
-## Structure
-
-    Project--aether/
-    ├── index.html       Page shell, import map and HUD
-    ├── src/
-    │   ├── main.js      Scene, world generation, movement and render loop
-    │   └── style.css    Start screen and in-game interface
-    ├── package.json     Dependencies and run scripts
-    └── README.md        Project notes
-
-## Roadmap
-
-1. Field Test 001: procedural town and first-person exploration.
-2. World systems: varied terrain, roads, sidewalks, interiors and improved collision.
-3. Interaction: doors, objects, sound and simple missions.
-4. Simulation: vehicles, traffic, pedestrians and weather.
-5. Performance: world chunks, level of detail, instancing and save/load.
-
-## Learning goals
-
-We will study scene graphs, coordinate systems, vectors, camera transforms, procedural generation, collision detection, lighting, materials and rendering performance as the project grows.
-
-The world is intentionally modest for an integrated-GPU laptop. If performance is low, reduce building count, shadow-map size or renderer pixel ratio in src/main.js.
-
-## License
-
-MIT
+- CesiumJS 1.127
+- Google Maps Platform Map Tiles API / Photorealistic 3D Tiles
+- Vite remains available for development, while Python's static server is the simplest Windows run path.
