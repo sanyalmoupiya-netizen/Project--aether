@@ -167,6 +167,23 @@ function collidesAt(x, z) {
   );
 }
 
+// Ensure the player never starts inside a building collider. The procedural
+// building layout can otherwise accidentally surround the initial spawn point.
+if (collidesAt(camera.position.x, camera.position.z)) {
+  let foundSpawn = false;
+  for (let radius = 0; radius <= 240 && !foundSpawn; radius += 2) {
+    for (const sign of [1, -1]) {
+      const candidateZ = sign * radius;
+      if (!collidesAt(0, candidateZ)) {
+        camera.position.set(0, 2, candidateZ);
+        foundSpawn = true;
+        break;
+      }
+    }
+  }
+  if (!foundSpawn) camera.position.set(0, 2, 0);
+}
+
 function movePlayer(delta) {
   if (!controls.isLocked) return;
 
