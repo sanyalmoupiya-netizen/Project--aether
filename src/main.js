@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
-import './style.css';
 
 // 1. Scene, camera and renderer
 const scene = new THREE.Scene();
