@@ -7,7 +7,7 @@ scene.background = new THREE.Color(0x9bb8b4);
 scene.fog = new THREE.Fog(0x9bb8b4, 75, 260);
 
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 500);
-camera.position.set(0, 2, 12);
+camera.position.set(0, 2, 0);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
@@ -193,11 +193,18 @@ function movePlayer(delta) {
     const stepZ = direction.z * speed * delta;
 
     // Resolve each axis separately so the player can slide along building walls.
+    // If the player somehow starts inside a collider, allow movement out instead
+    // of trapping them permanently at the spawn point.
+    const alreadyInsideCollider = collidesAt(camera.position.x, camera.position.z);
     const nextX = camera.position.x + stepX;
     const nextZ = camera.position.z + stepZ;
 
-    if (!collidesAt(nextX, camera.position.z)) camera.position.x = nextX;
-    if (!collidesAt(camera.position.x, nextZ)) camera.position.z = nextZ;
+    if (alreadyInsideCollider || !collidesAt(nextX, camera.position.z)) {
+      camera.position.x = nextX;
+    }
+    if (alreadyInsideCollider || !collidesAt(camera.position.x, nextZ)) {
+      camera.position.z = nextZ;
+    }
   }
 
   // Simple jump and gravity.
