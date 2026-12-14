@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#101820" />
-    <meta name="description" content="Project Aether — a small procedural world you can explore." />
+    <meta name="description" content="Project Aether — explore real mapped streets and buildings in Kolkata." />
     <title>Project Aether</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -15,6 +15,7 @@
         <div class="coordinates" id="coordinates">X 0 · Z 0</div>
       </div>
       <div id="crosshair" aria-hidden="true"></div>
+      <div id="map-status">FETCHING OPENSTREETMAP DATA…</div>
       <aside id="weather-panel" aria-label="Kolkata weather conditions">
         <div class="weather-heading">
           <div><p class="weather-kicker">AETHER / LIVE ENVIRONMENT</p><h2 id="weather-location">KOLKATA, WEST BENGAL</h2></div>
@@ -36,11 +37,11 @@
       </aside>
       <div id="start-screen">
         <div class="panel">
-          <p class="eyebrow">A PROCEDURAL WORLD EXPERIMENT</p>
+          <p class="eyebrow">REAL-WORLD CITY RECONSTRUCTION · FIELD TEST 002</p>
           <h1>Project <em>Aether</em></h1>
-          <p class="intro">A tiny world, generated in code. Walk its streets, look around, and see what we build next.</p>
-          <button id="start-button">ENTER THE WORLD</button>
-          <p class="controls">W A S D — MOVE · MOUSE — LOOK<br />SPACE — JUMP / FLY UP · CTRL — FLY DOWN<br />F — TOGGLE FLIGHT (CHECK HUD) · SHIFT — BOOST · ESC — RELEASE MOUSE</p>
+          <p class="intro">Explore a real-data 3D reconstruction of central Kolkata, built from mapped streets, building footprints and local places.</p>
+          <button id="start-button" disabled>LOADING KOLKATA…</button>
+          <p class="controls">W A S D — MOVE · MOUSE — LOOK<br />SPACE — JUMP / FLY UP · CTRL — FLY DOWN<br />F — TOGGLE FLIGHT · SHIFT — BOOST · ESC — RELEASE MOUSE</p>
         </div>
       </div>
       <div id="loading">GENERATING WORLD…</div>
