@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101820" />
+    <meta name="description" content="Project Aether — a small procedural world you can explore." />
+    <title>Project Aether</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="hud">
+        <div class="brand">AETHER <span>FIELD TEST 001</span></div>
+        <div class="coordinates" id="coordinates">X 0 · Z 0</div>
+      </div>
+      <div id="crosshair" aria-hidden="true"></div>
+      <div id="start-screen">
+        <div class="panel">
+          <p class="eyebrow">A PROCEDURAL WORLD EXPERIMENT</p>
+          <h1>Project <em>Aether</em></h1>
+          <p class="intro">A tiny world, generated in code. Walk its streets, look around, and see what we build next.</p>
+          <button id="start-button">ENTER THE WORLD</button>
+          <p class="controls">W A S D — MOVE · MOUSE — LOOK<br />SPACE — JUMP · SHIFT — SPRINT · ESC — RELEASE MOUSE</p>
+        </div>
+      </div>
+      <div id="loading">GENERATING WORLD…</div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
