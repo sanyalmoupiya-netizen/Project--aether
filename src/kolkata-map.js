@@ -258,6 +258,6 @@ export async function loadKolkataMap(scene, colliders, mergeGeometries, onStatus
   if (water) scene.add(water);
 
   const timestamp = data.osm3s?.timestamp_osm_base || 'timestamp unavailable';
-  onStatus(`MAP READY · OSM DATA ${timestamp}`);
+  onStatus(`MAP READY · OSM DATA ${timestamp}${failedLayers.length ? ` · PARTIAL: ${failedLayers.join(', ').toUpperCase()}` : ''}`);
   return { buildings: buildingCount, roads: roadCount, places: placeCount, timestamp };
 }
