@@ -15,6 +15,25 @@
         <div class="coordinates" id="coordinates">X 0 · Z 0</div>
       </div>
       <div id="crosshair" aria-hidden="true"></div>
+      <aside id="weather-panel" aria-label="Kolkata weather conditions">
+        <div class="weather-heading">
+          <div><p class="weather-kicker">AETHER / LIVE ENVIRONMENT</p><h2 id="weather-location">KOLKATA, WEST BENGAL</h2></div>
+          <span id="weather-status" class="weather-status">CONNECTING…</span>
+        </div>
+        <div class="weather-current">
+          <div><span id="weather-temperature" class="weather-temperature">—°C</span><span id="weather-condition" class="weather-condition">Loading conditions</span></div>
+          <div class="weather-metrics">
+            <span>FEELS <b id="weather-feels-like">—</b></span>
+            <span>HUMIDITY <b id="weather-humidity">—</b></span>
+            <span>WIND <b id="weather-wind">—</b></span>
+            <span>RAIN <b id="weather-rain">—</b></span>
+            <span>CLOUD <b id="weather-cloud">—</b></span>
+          </div>
+        </div>
+        <p id="weather-observed" class="weather-footnote">Waiting for model timestamp…</p>
+        <p id="weather-refresh" class="weather-footnote">Connecting to weather service…</p>
+        <p class="weather-attribution">Model-based current conditions · <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></p>
+      </aside>
       <div id="start-screen">
         <div class="panel">
           <p class="eyebrow">A PROCEDURAL WORLD EXPERIMENT</p>
