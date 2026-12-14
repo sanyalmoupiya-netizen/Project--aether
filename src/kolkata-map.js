@@ -114,26 +114,74 @@ function addPlace(scene, element) {
 
 export async function loadKolkataMap(scene, colliders, mergeGeometries, onStatus = () => {}) {
   const box = `${BBOX.south},${BBOX.west},${BBOX.north},${BBOX.east}`;
-  const query = `[out:json][timeout:45];(way["building"](${box});way["highway"](${box});way["waterway"](${box});way["railway"](${box});node["shop"](${box});way["shop"](${box});node["amenity"](${box});way["amenity"](${box});node["tourism"](${box});way["tourism"](${box});node["leisure"](${box});way["leisure"](${box}););out center geom;`;
+  // Keep each Overpass response small enough to avoid gateway failures on the
+  // full central-Kolkata tile. Each layer can succeed independently.
+  const layers = [
+    { name: 'BUILDINGS', query: `[out:json][timeout:35];way["building"](${box});out geom;` },
+    { name: 'ROADS', query: `[out:json][timeout:35];way["highway"](${box});out geom;` },
+    { name: 'WATERWAYS', query: `[out:json][timeout:35];way["waterway"](${box});out geom;` },
+    { name: 'PLACES', query: `[out:json][timeout:35];(nwr["shop"](${box});nwr["amenity"](${box});nwr["tourism"](${box});nwr["leisure"](${box});nwr["railway"](${box});nwr["public_transport"](${box}););out center;` }
+  ];
 
-  let data;
-  let lastError;
-  for (const endpoint of OVERPASS_ENDPOINTS) {
+  async function requestOverpass(query) {
+    let lastError;
+    for (const endpoint of OVERPASS_ENDPOINTS) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 40000);
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'Accept': 'application/json' },
+          body: new URLSearchParams({ data: query }),
+          signal: controller.signal
+        });
+        const body = await response.text();
+        if (!response.ok) throw new Error(`Overpass HTTP ${response.status}: ${body.slice(0, 120).replace(/\\s+/g, ' ')}`);
+        const trimmed = body.trim();
+        if (!trimmed || trimmed.startsWith('<') || trimmed.startsWith('<?xml')) {
+          throw new Error('Overpass returned an HTML/XML error page instead of JSON');
+        }
+        let parsed;
+        try {
+          parsed = JSON.parse(trimmed);
+        } catch {
+          throw new Error(`Overpass returned invalid JSON: ${trimmed.slice(0, 120).replace(/\\s+/g, ' ')}`);
+        }
+        if (!parsed || !Array.isArray(parsed.elements)) {
+          throw new Error('Overpass response did not contain an elements array');
+        }
+        return parsed;
+      } catch (error) {
+        lastError = error.name === 'AbortError' ? new Error('Overpass request timed out') : error;
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    throw lastError || new Error('All Overpass endpoints failed');
+  }
+
+  const data = { elements: [], osm3s: null };
+  const failedLayers = [];
+  let successfulLayers = 0;
+  for (const layer of layers) {
+    onStatus(`FETCHING KOLKATA ${layer.name}…`);
     try {
-      onStatus('FETCHING OPENSTREETMAP FEATURES…');
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-        body: new URLSearchParams({ data: query })
-      });
-      if (!response.ok) throw new Error(`Overpass returned HTTP ${response.status}`);
-      data = await response.json();
-      break;
+      const result = await requestOverpass(layer.query);
+      data.elements.push(...result.elements);
+      data.osm3s ||= result.osm3s || null;
+      successfulLayers++;
     } catch (error) {
-      lastError = error;
+      console.warn(`Aether: ${layer.name.toLowerCase()} layer unavailable:`, error);
+      failedLayers.push(layer.name.toLowerCase());
     }
   }
-  if (!data?.elements) throw lastError || new Error('No OpenStreetMap response');
+
+  if (successfulLayers === 0) {
+    throw new Error('All OpenStreetMap layers failed. Overpass may be temporarily unavailable; please retry in a minute.');
+  }
+  if (failedLayers.length) {
+    onStatus(`PARTIAL MAP DATA · UNAVAILABLE: ${failedLayers.join(', ').toUpperCase()}`);
+  }
 
   onStatus('BUILDING REAL STREET AND BUILDING GEOMETRY…');
   const buildingGeometries = [];
