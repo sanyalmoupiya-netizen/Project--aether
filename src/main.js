@@ -1,210 +1,130 @@
 import * as THREE from 'https://esm.sh/three@0.182.0';
 import { PointerLockControls } from 'https://esm.sh/three@0.182.0/examples/jsm/controls/PointerLockControls.js';
-import { startWeatherFeed } from './weather.js';
+import { mergeGeometries } from 'https://esm.sh/three@0.182.0/examples/jsm/utils/BufferGeometryUtils.js';
+import { loadKolkataMap, KOLKATA_ORIGIN } from './kolkata-map.js';
+import { startWeatherFeed, updateWeatherForPosition } from './weather.js';
 
-// 1. Scene, camera and renderer
+// Aether's local world origin is Victoria Memorial, Kolkata.
+// One Three.js world unit represents approximately one metre.
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bb8b4);
-scene.fog = new THREE.Fog(0x9bb8b4, 75, 260);
+scene.fog = new THREE.Fog(0x9bb8b4, 2500, 9000);
 
-const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 500);
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.5, 12000);
 camera.position.set(0, 2, 0);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 document.querySelector('#app').prepend(renderer.domElement);
 
 const controls = new PointerLockControls(camera, document.body);
+controls.pointerSpeed = 0.65;
 
-// 2. Lighting
-const hemiLight = new THREE.HemisphereLight(0xd9eced, 0x53634d, 1.7);
-scene.add(hemiLight);
-const sun = new THREE.DirectionalLight(0xffe2b8, 2.4);
-sun.position.set(-55, 85, 35);
-sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.camera.left = -100;
-sun.shadow.camera.right = 100;
-sun.shadow.camera.top = 100;
-sun.shadow.camera.bottom = -100;
+scene.add(new THREE.HemisphereLight(0xd9eced, 0x53634d, 1.8));
+const sun = new THREE.DirectionalLight(0xffe2b8, 2.0);
+sun.position.set(-1200, 2400, 900);
 scene.add(sun);
 
-// 3. Seeded random numbers: the town layout stays the same on every reload.
-let seed = 731;
-function random() {
-  seed = (seed * 16807) % 2147483647;
-  return (seed - 1) / 2147483646;
-}
-
-// 4. Ground and street grid
+// Neutral ground is only a base surface. Actual streets and building footprints
+// are loaded from OpenStreetMap; this is not a procedurally invented city.
 const ground = new THREE.Mesh(
-  new THREE.PlaneGeometry(500, 500),
-  new THREE.MeshStandardMaterial({ color: 0x71836d, roughness: 1 })
+  new THREE.PlaneGeometry(14000, 14000),
+  new THREE.MeshStandardMaterial({ color: 0x87927b, roughness: 1 })
 );
 ground.rotation.x = -Math.PI / 2;
-ground.position.y = -0.08;
+ground.position.y = -0.12;
 ground.receiveShadow = true;
 scene.add(ground);
 
-const roadMaterial = new THREE.MeshStandardMaterial({ color: 0x343d40, roughness: 0.95 });
-const roadMarkMaterial = new THREE.MeshBasicMaterial({ color: 0xc5bda2 });
-
-function addRoad(x, z, width, depth) {
-  const road = new THREE.Mesh(new THREE.BoxGeometry(width, 0.08, depth), roadMaterial);
-  road.position.set(x, 0, z);
-  road.receiveShadow = true;
-  scene.add(road);
-}
-
-for (let p = -120; p <= 120; p += 40) {
-  addRoad(p, 0, 9, 260);
-  addRoad(0, p, 260, 9);
-  for (let n = -120; n <= 120; n += 40) {
-    const dashA = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.025, 3), roadMarkMaterial);
-    dashA.position.set(p, 0.052, n + 7);
-    scene.add(dashA);
-    const dashB = new THREE.Mesh(new THREE.BoxGeometry(3, 0.025, 0.22), roadMarkMaterial);
-    dashB.position.set(n + 7, 0.052, p);
-    scene.add(dashB);
-  }
-}
-
-// 5. Procedural buildings and trees
-const buildingMaterials = [0xb7a995, 0x9dada7, 0xc1b8a5, 0x8e9d9a, 0xc5a98b]
-  .map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.88 }));
-const windowMaterial = new THREE.MeshStandardMaterial({ color: 0x344c54, roughness: 0.35, metalness: 0.15 });
 const colliders = [];
+const colliderCells = new Map();
+const CELL_SIZE = 100;
 
-function addBuilding(x, z) {
-  const width = 7 + random() * 7;
-  const depth = 7 + random() * 7;
-  const height = 5 + random() * 19;
-  const material = buildingMaterials[Math.floor(random() * buildingMaterials.length)];
-
-  const building = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
-  building.position.set(x, height / 2, z);
-  building.castShadow = true;
-  building.receiveShadow = true;
-  scene.add(building);
-
-  const facade = new THREE.Mesh(new THREE.BoxGeometry(width * 0.66, height * 0.72, 0.12), windowMaterial);
-  facade.position.set(x, height * 0.55, z + depth / 2 + 0.07);
-  scene.add(facade);
-
-  colliders.push({
-    minX: x - width / 2 - 0.7, maxX: x + width / 2 + 0.7,
-    minZ: z - depth / 2 - 0.7, maxZ: z + depth / 2 + 0.7,
-    minY: 0, maxY: height
-  });
+function cellKey(x, z) {
+  return `${Math.floor(x / CELL_SIZE)},${Math.floor(z / CELL_SIZE)}`;
 }
 
-function addTree(x, z) {
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.25, 0.35, 2.4, 6),
-    new THREE.MeshStandardMaterial({ color: 0x594535 })
-  );
-  trunk.position.set(x, 1.2, z);
-  trunk.castShadow = true;
-  scene.add(trunk);
-
-  const crown = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(1.7 + random(), 1),
-    new THREE.MeshStandardMaterial({ color: 0x496c50, roughness: 1 })
-  );
-  crown.position.set(x, 3.2, z);
-  crown.castShadow = true;
-  scene.add(crown);
-}
-
-for (let blockX = -3; blockX <= 3; blockX++) {
-  for (let blockZ = -3; blockZ <= 3; blockZ++) {
-    const centerX = blockX * 40;
-    const centerZ = blockZ * 40;
-    for (let i = 0; i < 3; i++) {
-      addBuilding(centerX + (random() - 0.5) * 23, centerZ + (random() - 0.5) * 23);
-    }
-    if (random() > 0.25) {
-      addTree(centerX - 14, centerZ - 13);
-      addTree(centerX + 14, centerZ + 13);
+function indexColliders() {
+  for (const box of colliders) {
+    const minCellX = Math.floor(box.minX / CELL_SIZE);
+    const maxCellX = Math.floor(box.maxX / CELL_SIZE);
+    const minCellZ = Math.floor(box.minZ / CELL_SIZE);
+    const maxCellZ = Math.floor(box.maxZ / CELL_SIZE);
+    for (let x = minCellX; x <= maxCellX; x++) {
+      for (let z = minCellZ; z <= maxCellZ; z++) {
+        const key = cellKey(x * CELL_SIZE, z * CELL_SIZE);
+        if (!colliderCells.has(key)) colliderCells.set(key, []);
+        colliderCells.get(key).push(box);
+      }
     }
   }
 }
 
-// 6. Player movement and simple collision against building rectangles
+function nearbyColliders(x, z) {
+  const result = new Set();
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dz = -1; dz <= 1; dz++) {
+      const key = cellKey(x + dx * CELL_SIZE, z + dz * CELL_SIZE);
+      for (const box of colliderCells.get(key) || []) result.add(box);
+    }
+  }
+  return result;
+}
+
 const keys = new Set();
 const direction = new THREE.Vector3();
 const forwardDirection = new THREE.Vector3();
 const rightDirection = new THREE.Vector3();
+const flightDirection = new THREE.Vector3();
 const playerRadius = 0.65;
 let verticalVelocity = 0;
 let grounded = true;
 let flying = false;
-const flightDirection = new THREE.Vector3();
+let mapReady = false;
+let weatherUpdateClock = 0;
 
-// Listen on document so keyboard input is received consistently while pointer lock is active.
+function collidesAt(x, z) {
+  for (const box of nearbyColliders(x, z)) {
+    if (x + playerRadius > box.minX && x - playerRadius < box.maxX &&
+        z + playerRadius > box.minZ && z - playerRadius < box.maxZ) return true;
+  }
+  return false;
+}
+
+function collidesInFlight(x, y, z) {
+  for (const box of nearbyColliders(x, z)) {
+    if (x + playerRadius > box.minX && x - playerRadius < box.maxX &&
+        z + playerRadius > box.minZ && z - playerRadius < box.maxZ &&
+        y + playerRadius > box.minY && y - playerRadius < box.maxY) return true;
+  }
+  return false;
+}
+
 document.addEventListener('keydown', event => {
   if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'KeyF'].includes(event.code)) {
     if (controls.isLocked) event.preventDefault();
     keys.add(event.code);
   }
-
-  // F toggles flight without changing the normal jump mechanic.
   if (event.code === 'KeyF' && controls.isLocked && !event.repeat) {
     flying = !flying;
     verticalVelocity = 0;
     grounded = camera.position.y <= 2.01;
   }
-
   if (event.code === 'Space' && grounded && controls.isLocked && !flying) {
     verticalVelocity = 8;
     grounded = false;
   }
 });
-
 document.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => keys.clear());
 controls.addEventListener('unlock', () => keys.clear());
 
-function collidesAt(x, z) {
-  return colliders.some(box =>
-    x + playerRadius > box.minX && x - playerRadius < box.maxX &&
-    z + playerRadius > box.minZ && z - playerRadius < box.maxZ
-  );
-}
-
-// Ensure the player never starts inside a building collider. The procedural
-// building layout can otherwise accidentally surround the initial spawn point.
-if (collidesAt(camera.position.x, camera.position.z)) {
-  let foundSpawn = false;
-  for (let radius = 0; radius <= 240 && !foundSpawn; radius += 2) {
-    for (const sign of [1, -1]) {
-      const candidateZ = sign * radius;
-      if (!collidesAt(0, candidateZ)) {
-        camera.position.set(0, 2, candidateZ);
-        foundSpawn = true;
-        break;
-      }
-    }
-  }
-  if (!foundSpawn) camera.position.set(0, 2, 0);
-}
-
-function collidesInFlight(x, y, z) {
-  return colliders.some(box =>
-    x + playerRadius > box.minX && x - playerRadius < box.maxX &&
-    z + playerRadius > box.minZ && z - playerRadius < box.maxZ &&
-    y + playerRadius > box.minY && y - playerRadius < box.maxY
-  );
-}
-
 function movePlayer(delta) {
-  if (!controls.isLocked) return;
+  if (!controls.isLocked || !mapReady) return;
 
   const forwardInput = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
   const rightInput = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
@@ -212,8 +132,6 @@ function movePlayer(delta) {
   const sprinting = keys.has('ShiftLeft') || keys.has('ShiftRight');
 
   if (flying) {
-    // Flight follows the camera's full 3D look direction, so looking up/down
-    // and pressing W moves along that direction.
     camera.getWorldDirection(flightDirection);
     rightDirection.set(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
     direction.set(0, 0, 0);
@@ -222,25 +140,20 @@ function movePlayer(delta) {
     direction.y += verticalInput;
     if (direction.lengthSq() > 0) direction.normalize();
 
-    const speed = sprinting ? 24 : 12;
-    const step = direction.multiplyScalar(speed * delta);
+    const step = direction.multiplyScalar((sprinting ? 100 : 35) * delta);
     const nextX = camera.position.x + step.x;
     const nextY = Math.max(2, camera.position.y + step.y);
     const nextZ = camera.position.z + step.z;
-
-    // Buildings block flight at their actual height, but can be flown over.
     if (!collidesInFlight(nextX, camera.position.y, camera.position.z)) camera.position.x = nextX;
     if (!collidesInFlight(camera.position.x, nextY, camera.position.z)) camera.position.y = nextY;
     if (!collidesInFlight(camera.position.x, camera.position.y, nextZ)) camera.position.z = nextZ;
-
     verticalVelocity = 0;
     grounded = camera.position.y <= 2.01;
     return;
   }
 
-  // Normal ground movement and wall sliding remain unchanged outside flight.
   direction.set(0, 0, 0);
-  if (forwardInput !== 0 || rightInput !== 0) {
+  if (forwardInput || rightInput) {
     camera.getWorldDirection(forwardDirection);
     forwardDirection.y = 0;
     forwardDirection.normalize();
@@ -249,18 +162,13 @@ function movePlayer(delta) {
     direction.addScaledVector(rightDirection, rightInput);
     direction.normalize();
 
-    const speed = sprinting ? 13 : 7;
-    const stepX = direction.x * speed * delta;
-    const stepZ = direction.z * speed * delta;
-    const alreadyInsideCollider = collidesAt(camera.position.x, camera.position.z);
-    const nextX = camera.position.x + stepX;
-    const nextZ = camera.position.z + stepZ;
-
-    if (alreadyInsideCollider || !collidesAt(nextX, camera.position.z)) camera.position.x = nextX;
-    if (alreadyInsideCollider || !collidesAt(camera.position.x, nextZ)) camera.position.z = nextZ;
+    const step = (sprinting ? 11 : 5) * delta;
+    const nextX = camera.position.x + direction.x * step;
+    const nextZ = camera.position.z + direction.z * step;
+    if (!collidesAt(nextX, camera.position.z)) camera.position.x = nextX;
+    if (!collidesAt(camera.position.x, nextZ)) camera.position.z = nextZ;
   }
 
-  // Standard jump and gravity when flight mode is off.
   verticalVelocity -= 20 * delta;
   camera.position.y += verticalVelocity * delta;
   if (camera.position.y <= 2) {
@@ -270,16 +178,28 @@ function movePlayer(delta) {
   }
 }
 
-// 7. Start screen, resize and animation loop
-startWeatherFeed();
 const startButton = document.querySelector('#start-button');
 const loading = document.querySelector('#loading');
 const coordinates = document.querySelector('#coordinates');
+const mapStatus = document.querySelector('#map-status');
 
-startButton.addEventListener('click', () => controls.lock());
+startButton.addEventListener('click', () => {
+  if (mapReady) controls.lock();
+});
 controls.addEventListener('lock', () => document.body.classList.add('playing'));
 controls.addEventListener('unlock', () => document.body.classList.remove('playing'));
-loading.style.display = 'none';
+
+function updateGeographicReadout() {
+  const lat = KOLKATA_ORIGIN.latitude - camera.position.z / 111320;
+  const lon = KOLKATA_ORIGIN.longitude + camera.position.x / (111320 * Math.cos(KOLKATA_ORIGIN.latitude * Math.PI / 180));
+  coordinates.textContent = (flying ? 'FLIGHT' : 'WALK') +
+    ' · ' + lat.toFixed(5) + '°N, ' + lon.toFixed(5) + '°E · ALT ' + camera.position.y.toFixed(0) + 'm';
+  weatherUpdateClock += 1;
+  if (weatherUpdateClock >= 120) {
+    weatherUpdateClock = 0;
+    updateWeatherForPosition(lat, lon);
+  }
+}
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -287,17 +207,34 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+async function boot() {
+  try {
+    loading.textContent = 'LOADING REAL KOLKATA MAP DATA…';
+    const result = await loadKolkataMap(scene, colliders, mergeGeometries, (message) => {
+      loading.textContent = message;
+      if (mapStatus) mapStatus.textContent = message;
+    });
+    indexColliders();
+    mapReady = true;
+    loading.style.display = 'none';
+    startButton.disabled = false;
+    startButton.textContent = 'ENTER KOLKATA';
+    if (mapStatus) mapStatus.textContent = `OSM DATA · ${result.buildings} BUILDINGS · ${result.roads} ROAD SEGMENTS · ${result.places} PLACES`;
+    startWeatherFeed(KOLKATA_ORIGIN.latitude, KOLKATA_ORIGIN.longitude);
+  } catch (error) {
+    console.error('Aether map load failed:', error);
+    loading.textContent = 'MAP DATA COULD NOT LOAD — REFRESH TO RETRY';
+    if (mapStatus) mapStatus.textContent = 'MAP DATA OFFLINE';
+  }
+}
+
 const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(clock.getDelta(), 0.05);
   movePlayer(delta);
-
-  const elapsed = clock.elapsedTime;
-  sun.position.x = Math.cos(elapsed * 0.025) * 70;
-  sun.position.z = Math.sin(elapsed * 0.025) * 70;
-
-  coordinates.textContent = (flying ? 'MODE: FLIGHT  ·  ' : 'MODE: WALK  ·  ') + 'X ' + camera.position.x.toFixed(1) + ' · Y ' + camera.position.y.toFixed(1) + ' · Z ' + camera.position.z.toFixed(1);
+  updateGeographicReadout();
   renderer.render(scene, camera);
 }
 animate();
+boot();
