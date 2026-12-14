@@ -49,3 +49,12 @@ body.playing #start-screen { display: none; }
   #weather-panel { left: 16px; bottom: 16px; padding: 13px 14px; }
   .weather-temperature { font-size: 31px; }
 }
+
+#map-status {
+  position: fixed; z-index: 2; top: 48px; left: 28px; max-width: calc(100vw - 56px);
+  color: #d4e0d8; font: 8px/1.6 'DM Mono', monospace; letter-spacing: .08em;
+  pointer-events: none; text-shadow: 0 1px 5px #18251f;
+}
+button:disabled { opacity: .55; cursor: wait; transform: none; }
+#weather-panel { bottom: 22px; }
+@media (max-width: 600px) { #map-status { top: 42px; left: 16px; } }
