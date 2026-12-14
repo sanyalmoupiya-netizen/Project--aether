@@ -137,19 +137,28 @@ for (let blockX = -3; blockX <= 3; blockX++) {
 // 6. Player movement and simple collision against building rectangles
 const keys = new Set();
 const direction = new THREE.Vector3();
+const forwardDirection = new THREE.Vector3();
+const rightDirection = new THREE.Vector3();
 const playerRadius = 0.65;
 let verticalVelocity = 0;
 let grounded = true;
 
-window.addEventListener('keydown', event => {
-  keys.add(event.code);
+// Listen on document so keyboard input is received consistently while pointer lock is active.
+document.addEventListener('keydown', event => {
+  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight'].includes(event.code)) {
+    if (controls.isLocked) event.preventDefault();
+    keys.add(event.code);
+  }
+
   if (event.code === 'Space' && grounded && controls.isLocked) {
     verticalVelocity = 8;
     grounded = false;
   }
 });
-window.addEventListener('keyup', event => keys.delete(event.code));
+
+document.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => keys.clear());
+controls.addEventListener('unlock', () => keys.clear());
 
 function collidesAt(x, z) {
   return colliders.some(box =>
@@ -161,23 +170,37 @@ function collidesAt(x, z) {
 function movePlayer(delta) {
   if (!controls.isLocked) return;
 
+  // Build movement directions from the camera's actual world orientation.
+  // This keeps WASD aligned with where the player is looking.
+  const forwardInput = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
+  const rightInput = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
+
   direction.set(0, 0, 0);
-  if (keys.has('KeyW')) direction.z -= 1;
-  if (keys.has('KeyS')) direction.z += 1;
-  if (keys.has('KeyA')) direction.x -= 1;
-  if (keys.has('KeyD')) direction.x += 1;
-  if (direction.lengthSq() > 0) direction.normalize();
+  if (forwardInput !== 0 || rightInput !== 0) {
+    camera.getWorldDirection(forwardDirection);
+    forwardDirection.y = 0;
+    forwardDirection.normalize();
 
-  const speed = keys.has('ShiftLeft') ? 13 : 7;
-  const stepX = direction.x * speed * delta;
-  const stepZ = direction.z * speed * delta;
-  const yaw = camera.rotation.y;
-  const nextX = camera.position.x + Math.cos(yaw) * stepX + Math.sin(yaw) * stepZ;
-  const nextZ = camera.position.z - Math.sin(yaw) * stepX + Math.cos(yaw) * stepZ;
+    rightDirection.crossVectors(forwardDirection, camera.up).normalize();
 
-  if (!collidesAt(nextX, camera.position.z)) camera.position.x = nextX;
-  if (!collidesAt(camera.position.x, nextZ)) camera.position.z = nextZ;
+    direction.addScaledVector(forwardDirection, forwardInput);
+    direction.addScaledVector(rightDirection, rightInput);
+    direction.normalize();
 
+    const sprinting = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const speed = sprinting ? 13 : 7;
+    const stepX = direction.x * speed * delta;
+    const stepZ = direction.z * speed * delta;
+
+    // Resolve each axis separately so the player can slide along building walls.
+    const nextX = camera.position.x + stepX;
+    const nextZ = camera.position.z + stepZ;
+
+    if (!collidesAt(nextX, camera.position.z)) camera.position.x = nextX;
+    if (!collidesAt(camera.position.x, nextZ)) camera.position.z = nextZ;
+  }
+
+  // Simple jump and gravity.
   verticalVelocity -= 20 * delta;
   camera.position.y += verticalVelocity * delta;
   if (camera.position.y <= 2) {
