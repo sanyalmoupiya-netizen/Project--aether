@@ -58,3 +58,11 @@ body.playing #start-screen { display: none; }
 button:disabled { opacity: .55; cursor: wait; transform: none; }
 #weather-panel { bottom: 22px; }
 @media (max-width: 600px) { #map-status { top: 42px; left: 16px; } }
+
+#map-attribution {
+  position: fixed; z-index: 2; right: 18px; bottom: 12px; color: #d4e0d8;
+  font: 8px 'DM Mono', monospace; text-shadow: 0 1px 5px #18251f;
+  pointer-events: auto;
+}
+#map-attribution a { color: #d4e0d8; }
+@media (max-width: 600px) { #map-attribution { right: 12px; bottom: 8px; } }
