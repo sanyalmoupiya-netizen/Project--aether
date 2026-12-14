@@ -98,7 +98,8 @@ function addBuilding(x, z) {
 
   colliders.push({
     minX: x - width / 2 - 0.7, maxX: x + width / 2 + 0.7,
-    minZ: z - depth / 2 - 0.7, maxZ: z + depth / 2 + 0.7
+    minZ: z - depth / 2 - 0.7, maxZ: z + depth / 2 + 0.7,
+    minY: 0, maxY: height
   });
 }
 
@@ -142,15 +143,24 @@ const rightDirection = new THREE.Vector3();
 const playerRadius = 0.65;
 let verticalVelocity = 0;
 let grounded = true;
+let flying = false;
+const flightDirection = new THREE.Vector3();
 
 // Listen on document so keyboard input is received consistently while pointer lock is active.
 document.addEventListener('keydown', event => {
-  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight'].includes(event.code)) {
+  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'].includes(event.code)) {
     if (controls.isLocked) event.preventDefault();
     keys.add(event.code);
   }
 
-  if (event.code === 'Space' && grounded && controls.isLocked) {
+  // F toggles flight without changing the normal jump mechanic.
+  if (event.code === 'KeyF' && controls.isLocked && !event.repeat) {
+    flying = !flying;
+    verticalVelocity = 0;
+    grounded = camera.position.y <= 2.01;
+  }
+
+  if (event.code === 'Space' && grounded && controls.isLocked && !flying) {
     verticalVelocity = 8;
     grounded = false;
   }
@@ -184,47 +194,72 @@ if (collidesAt(camera.position.x, camera.position.z)) {
   if (!foundSpawn) camera.position.set(0, 2, 0);
 }
 
+function collidesInFlight(x, y, z) {
+  return colliders.some(box =>
+    x + playerRadius > box.minX && x - playerRadius < box.maxX &&
+    z + playerRadius > box.minZ && z - playerRadius < box.maxZ &&
+    y + playerRadius > box.minY && y - playerRadius < box.maxY
+  );
+}
+
 function movePlayer(delta) {
   if (!controls.isLocked) return;
 
-  // Build movement directions from the camera's actual world orientation.
-  // This keeps WASD aligned with where the player is looking.
   const forwardInput = Number(keys.has('KeyW')) - Number(keys.has('KeyS'));
   const rightInput = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
+  const verticalInput = Number(keys.has('Space')) - Number(keys.has('ControlLeft') || keys.has('ControlRight'));
+  const sprinting = keys.has('ShiftLeft') || keys.has('ShiftRight');
 
+  if (flying) {
+    // Flight follows the camera's full 3D look direction, so looking up/down
+    // and pressing W moves along that direction.
+    camera.getWorldDirection(flightDirection);
+    rightDirection.set(1, 0, 0).applyQuaternion(camera.quaternion).normalize();
+    direction.set(0, 0, 0);
+    direction.addScaledVector(flightDirection, forwardInput);
+    direction.addScaledVector(rightDirection, rightInput);
+    direction.y += verticalInput;
+    if (direction.lengthSq() > 0) direction.normalize();
+
+    const speed = sprinting ? 24 : 12;
+    const step = direction.multiplyScalar(speed * delta);
+    const nextX = camera.position.x + step.x;
+    const nextY = Math.max(2, camera.position.y + step.y);
+    const nextZ = camera.position.z + step.z;
+
+    // Buildings block flight at their actual height, but can be flown over.
+    if (!collidesInFlight(nextX, camera.position.y, camera.position.z)) camera.position.x = nextX;
+    if (!collidesInFlight(camera.position.x, nextY, camera.position.z)) camera.position.y = nextY;
+    if (!collidesInFlight(camera.position.x, camera.position.y, nextZ)) camera.position.z = nextZ;
+
+    verticalVelocity = 0;
+    grounded = camera.position.y <= 2.01;
+    return;
+  }
+
+  // Normal ground movement and wall sliding remain unchanged outside flight.
   direction.set(0, 0, 0);
   if (forwardInput !== 0 || rightInput !== 0) {
     camera.getWorldDirection(forwardDirection);
     forwardDirection.y = 0;
     forwardDirection.normalize();
-
     rightDirection.crossVectors(forwardDirection, camera.up).normalize();
-
     direction.addScaledVector(forwardDirection, forwardInput);
     direction.addScaledVector(rightDirection, rightInput);
     direction.normalize();
 
-    const sprinting = keys.has('ShiftLeft') || keys.has('ShiftRight');
     const speed = sprinting ? 13 : 7;
     const stepX = direction.x * speed * delta;
     const stepZ = direction.z * speed * delta;
-
-    // Resolve each axis separately so the player can slide along building walls.
-    // If the player somehow starts inside a collider, allow movement out instead
-    // of trapping them permanently at the spawn point.
     const alreadyInsideCollider = collidesAt(camera.position.x, camera.position.z);
     const nextX = camera.position.x + stepX;
     const nextZ = camera.position.z + stepZ;
 
-    if (alreadyInsideCollider || !collidesAt(nextX, camera.position.z)) {
-      camera.position.x = nextX;
-    }
-    if (alreadyInsideCollider || !collidesAt(camera.position.x, nextZ)) {
-      camera.position.z = nextZ;
-    }
+    if (alreadyInsideCollider || !collidesAt(nextX, camera.position.z)) camera.position.x = nextX;
+    if (alreadyInsideCollider || !collidesAt(camera.position.x, nextZ)) camera.position.z = nextZ;
   }
 
-  // Simple jump and gravity.
+  // Standard jump and gravity when flight mode is off.
   verticalVelocity -= 20 * delta;
   camera.position.y += verticalVelocity * delta;
   if (camera.position.y <= 2) {
@@ -260,7 +295,7 @@ function animate() {
   sun.position.x = Math.cos(elapsed * 0.025) * 70;
   sun.position.z = Math.sin(elapsed * 0.025) * 70;
 
-  coordinates.textContent = 'X ' + camera.position.x.toFixed(1) + ' · Z ' + camera.position.z.toFixed(1);
+  coordinates.textContent = (flying ? 'FLIGHT · ' : '') + 'X ' + camera.position.x.toFixed(1) + ' · Y ' + camera.position.y.toFixed(1) + ' · Z ' + camera.position.z.toFixed(1);
   renderer.render(scene, camera);
 }
 animate();
