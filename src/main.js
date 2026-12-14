@@ -1,5 +1,6 @@
 import * as THREE from 'https://esm.sh/three@0.182.0';
 import { PointerLockControls } from 'https://esm.sh/three@0.182.0/examples/jsm/controls/PointerLockControls.js';
+import { startWeatherFeed } from './weather.js';
 
 // 1. Scene, camera and renderer
 const scene = new THREE.Scene();
@@ -270,6 +271,7 @@ function movePlayer(delta) {
 }
 
 // 7. Start screen, resize and animation loop
+startWeatherFeed();
 const startButton = document.querySelector('#start-button');
 const loading = document.querySelector('#loading');
 const coordinates = document.querySelector('#coordinates');
