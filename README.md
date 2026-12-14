@@ -12,9 +12,25 @@ A small procedural 3D world built from code. This is an original learning projec
 - Basic collision against buildings
 - Moving directional light and atmospheric fog
 
-## Run locally
+## Run locally (recommended on Windows with application-control restrictions)
 
-Requires Node.js 20.19+ or 22.12+.
+This browser-native route avoids the Vite/Rollup native executable. It uses an import map to load Three.js from jsDelivr, so an internet connection is required.
+
+1. Install Python 3 if it is not already installed.
+2. Open PowerShell in the project folder.
+3. Run:
+
+       py -m http.server 8000
+
+4. Open http://localhost:8000 in Chrome or Edge.
+
+If the `py` command is unavailable, try `python -m http.server 8000`.
+
+Stop the server with Ctrl+C in PowerShell.
+
+## Run with Vite
+
+Requires a compatible Node.js version and working permission to run its native dependencies.
 
     npm install
     npm run dev
@@ -41,7 +57,7 @@ Click **Enter the World** to begin. Click the page again after releasing the mou
 ## Structure
 
     Project--aether/
-    ├── index.html       Page shell and HUD
+    ├── index.html       Page shell, import map and HUD
     ├── src/
     │   ├── main.js      Scene, world generation, movement and render loop
     │   └── style.css    Start screen and in-game interface
