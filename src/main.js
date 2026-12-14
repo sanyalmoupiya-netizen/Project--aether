@@ -11,7 +11,7 @@ scene.background = new THREE.Color(0x9bb8b4);
 scene.fog = new THREE.Fog(0x9bb8b4, 2500, 9000);
 
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.5, 12000);
-camera.position.set(0, 2, 0);
+camera.position.set(-300, 2, 100); // Start on the open Maidan, beside Victoria Memorial.
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
